@@ -2,6 +2,14 @@
 
 An offline Android app for recording trip spending, comparing trips, and exporting expenses to a future Life Tools importer. Supports Android 8.0 and newer, with a forest green Material 3 theme in light and dark modes.
 
+## Screenshots
+
+These examples show [Trip Expenses 1.14](https://github.com/GormJ/trip-expenses/releases/tag/v1.14) with a fictional trip. The [latest release](https://github.com/GormJ/trip-expenses/releases/latest) may look different.
+
+| Expense list | Add expense | Spending dashboard |
+| --- | --- | --- |
+| ![Expense list showing trip spending and budget in Trip Expenses 1.14](docs/screenshots/v1.14/expenses.png) | ![Add expense form in Trip Expenses 1.14](docs/screenshots/v1.14/expense-editor.png) | ![Spending dashboard in Trip Expenses 1.14](docs/screenshots/v1.14/dashboard.png) |
+
 ## Test on Windows
 
 The workspace already has an Android 15 emulator set up. Open PowerShell in this project folder and run:
