@@ -640,12 +640,20 @@ internal fun ExpenseEditor(
                 dialog = null
             }
         }
-        "delete" -> AlertDialog(
-            onDismissRequest = { if (!busy) dialog = null },
-            title = { Text("Delete expense?") },
-            text = { Text("This removes the expense from your trip and dashboard.") },
-            confirmButton = { Button(onClick = onDelete, enabled = !busy) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { dialog = null }, enabled = !busy) { Text("Cancel") } },
-        )
+        "delete" -> ExpenseDeleteConfirmation(1, busy, { dialog = null }, onDelete)
     }
+}
+
+@Composable
+internal fun ExpenseDeleteConfirmation(count: Int, busy: Boolean, cancel: () -> Unit, delete: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = { if (!busy) cancel() },
+        title = { Text(if (count == 1) "Delete expense?" else "Delete $count expenses?") },
+        text = {
+            Text(if (count == 1) "This removes the expense from your trip and dashboard."
+            else "This removes the selected expenses from your trip and dashboard.")
+        },
+        confirmButton = { Button(onClick = delete, enabled = !busy) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = cancel, enabled = !busy) { Text("Cancel") } },
+    )
 }

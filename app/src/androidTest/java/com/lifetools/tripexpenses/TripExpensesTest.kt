@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -312,6 +313,33 @@ class TripExpensesTest {
         ui.activityRule.scenario.onActivity { activity ->
             check(ViewModelProvider(activity)[TripViewModel::class.java].data.value?.activeTrip?.name == "Honeymoon")
         }
+        val expenseList = ui.onNodeWithTag("expense-list")
+        val row = ui.onNode(hasText("Widget purchase") and hasClickAction() and hasAnyAncestor(hasTestTag("expense-list")))
+        val otherRow = ui.onNode(hasText("Cash") and hasClickAction() and hasAnyAncestor(hasTestTag("expense-list")))
+        row.performTouchInput { longClick() }
+        row.assertIsSelected()
+        otherRow.performClick().assertIsSelected()
+        val deleteSelected = ui.onNode(hasText("Delete selected") and hasClickAction())
+        deleteSelected.performSemanticsAction(SemanticsActions.OnClick) { it() }
+        awaitText("Delete 2 expenses?")
+        click("Cancel")
+        row.assertIsSelected()
+        click("Clear")
+        val origin = expenseList.fetchSemanticsNode().boundsInRoot.topLeft
+        val start = row.fetchSemanticsNode().boundsInRoot.center - origin
+        val end = otherRow.fetchSemanticsNode().boundsInRoot.center - origin
+        expenseList.performTouchInput {
+            down(start)
+            advanceEventTime(650)
+            moveTo(start + (end - start) / 2f)
+            moveTo(end)
+            up()
+        }
+        row.assertIsSelected()
+        otherRow.assertIsSelected()
+        deleteSelected.performSemanticsAction(SemanticsActions.OnClick) { it() }
+        click("Delete")
+        awaitText("No expenses yet. Tap Add expense to log your first purchase.")
     }
 
     private fun startExpense(amount: String, currency: String = Money.defaultCurrency()) {

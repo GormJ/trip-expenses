@@ -4,6 +4,8 @@ Record user-visible changes under **Unreleased** as they land. When publishing a
 
 ## Unreleased
 
+- Touch and hold an expense to select it. Tap additional expenses or hold and drag across rows to select a range, then confirm before deleting the selection.
+
 ## [1.15](https://github.com/GormJ/trip-expenses/releases/tag/v1.15)
 
 - Delete a trip from Edit trip. Confirmation explains that its expenses, receipt photos, and budgets are also deleted.
