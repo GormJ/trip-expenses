@@ -119,7 +119,14 @@ class TripViewModel(application: Application) : AndroidViewModel(application) {
         }
 
     fun deleteExpense(id: String, done: () -> Unit) =
-        perform("Couldn’t delete the expense.") { store.deleteExpense(id); refreshWidgets(); done() }
+        deleteExpenses(setOf(id), done)
+
+    fun deleteExpenses(ids: Set<String>, done: () -> Unit) =
+        perform(if (ids.size == 1) "Couldn’t delete the expense." else "Couldn’t delete the selected expenses.") {
+            store.deleteExpenses(ids)
+            refreshWidgets()
+            done()
+        }
 
     fun saveSource(source: PaymentSource, done: () -> Unit) =
         perform("Couldn’t save the payment source.") { store.saveSource(source); done() }

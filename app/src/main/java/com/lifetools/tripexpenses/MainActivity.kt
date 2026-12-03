@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,10 +23,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
@@ -34,6 +37,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -67,6 +71,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -77,6 +82,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -164,6 +171,8 @@ internal fun TripExpensesApp(model: TripViewModel, mode: AppearanceMode, useWall
     }
     val ready = data
     val trip = ready?.trips?.firstOrNull { it.id == widgetTripId } ?: ready?.activeTrip
+    var selectedExpenses by remember(trip?.id) { mutableStateOf(emptySet<String>()) }
+    fun clearExpenseSelection() { selectedExpenses = emptySet() }
     val editorTrip = ready?.trips?.firstOrNull { it.id == editorTripId }
     fun closeEditor() { editorTripId = null; editorExpenseId = null }
     fun openEditor(expense: Expense? = null) {
@@ -198,6 +207,7 @@ internal fun TripExpensesApp(model: TripViewModel, mode: AppearanceMode, useWall
             return@LaunchedEffect
         }
         dialog = null
+        clearExpenseSelection()
         closeEditor()
         closeTripSettings()
         clearWidgetScope()
@@ -332,14 +342,17 @@ internal fun TripExpensesApp(model: TripViewModel, mode: AppearanceMode, useWall
                     )
                     NavigationBarItem(
                         selected = dashboardSelected,
-                        onClick = { navigationScope.launch { pager.animateScrollToPage(DASHBOARD_PAGE) } },
+                        onClick = {
+                            clearExpenseSelection()
+                            navigationScope.launch { pager.animateScrollToPage(DASHBOARD_PAGE) }
+                        },
                         icon = { LedgerGlyph(R.drawable.ic_dashboard) }, label = { Text("Dashboard") },
                     )
                 }
             }
         },
         floatingActionButton = {
-            if (trip != null && !dashboardSelected) {
+            if (trip != null && !dashboardSelected && selectedExpenses.isEmpty()) {
                 ExtendedFloatingActionButton(
                     text = { Text("Add expense") },
                     icon = { Icon(Icons.Filled.Add, null) },
@@ -364,7 +377,7 @@ internal fun TripExpensesApp(model: TripViewModel, mode: AppearanceMode, useWall
             else -> HorizontalPager(
                 state = pager,
                 modifier = Modifier.fillMaxSize().padding(padding).testTag("trip-pages"),
-                userScrollEnabled = !busy && dialog == null,
+                userScrollEnabled = !busy && dialog == null && selectedExpenses.isEmpty(),
                 // A deliberate swipe can cover only a small part of a wide phone screen.
                 flingBehavior = PagerDefaults.flingBehavior(state = pager, snapPositionalThreshold = 0.14f),
             ) { page ->
@@ -376,7 +389,11 @@ internal fun TripExpensesApp(model: TripViewModel, mode: AppearanceMode, useWall
                         )
                     }
                 } else key(trip.id) {
-                    ExpenseList(ready, trip, PaddingValues(0.dp), { openTripSettings(trip.id, false, null) }, ::openEditor)
+                    ExpenseList(
+                        ready, trip, selectedExpenses, { selectedExpenses = it }, busy,
+                        { openTripSettings(trip.id, false, null) }, ::openEditor,
+                        { ids -> model.deleteExpenses(ids, ::clearExpenseSelection) },
+                    )
                 }
             }
         }
@@ -479,7 +496,8 @@ private fun AppearanceSettings(
 
 @Composable
 private fun ExpenseList(
-    data: TripData, trip: Trip, padding: PaddingValues, editTrip: () -> Unit, edit: (Expense) -> Unit,
+    data: TripData, trip: Trip, selection: Set<String>, select: (Set<String>) -> Unit,
+    busy: Boolean, editTrip: () -> Unit, edit: (Expense) -> Unit, delete: (Set<String>) -> Unit,
 ) {
     val expenses = remember(data.expenses, trip.id) { data.expenses.filter { it.tripId == trip.id } }
     val sources = remember(data.sources) { data.sourcesById }
@@ -487,35 +505,86 @@ private fun ExpenseList(
     val totals = remember(expenses) { currencyTotals(expenses) }
     val days = remember(expenses) { expenses.groupBy { it.date } }
     val plan = remember(trip, data.categoryBudgets) { trip.budgetPlan(data.categoryBudgets) }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(padding),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 94.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            LedgerSummary(
-                label = "Trip spending",
-                amounts = totals.ifEmpty { listOf(trip.defaultCurrency to BigInteger.ZERO) },
-                count = expenses.size,
-                budget = plan.total?.let { Money.display(it, trip.planCurrency) },
-                editTrip = editTrip,
-            )
-        }
-        if (expenses.isEmpty()) {
-            item { Text("No expenses yet. Tap Add expense to log your first purchase.", Modifier.padding(top = 14.dp)) }
-        }
-        for ((date, entries) in days) {
-            item(key = date) {
-                Text(
-                    formatDate(date),
-                    modifier = Modifier.padding(start = 4.dp, top = 9.dp).semantics { heading() },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelLarge,
+    val ids = remember(expenses) { expenses.map { it.id } }
+    val list = rememberLazyListState()
+    val latestSelection by rememberUpdatedState(selection)
+    val latestSelect by rememberUpdatedState(select)
+    var pendingDelete by remember { mutableStateOf<Set<String>>(emptySet()) }
+    BackHandler(selection.isNotEmpty() && pendingDelete.isEmpty() && !busy) { select(emptySet()) }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = list,
+            modifier = Modifier.fillMaxSize().testTag("expense-list")
+                .expenseRangeSelection(list, ids, !busy && pendingDelete.isEmpty(), { latestSelection }, { latestSelect(it) }),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 94.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                LedgerSummary(
+                    label = "Trip spending",
+                    amounts = totals.ifEmpty { listOf(trip.defaultCurrency to BigInteger.ZERO) },
+                    count = expenses.size,
+                    budget = plan.total?.let { Money.display(it, trip.planCurrency) },
+                    editTrip = editTrip.takeIf { selection.isEmpty() },
                 )
             }
-            items(entries, key = { it.id }) { expense ->
-                ExpenseRow(expense, sources[expense.paymentSourceId], categories[expense.category]) { edit(expense) }
+            if (expenses.isEmpty()) {
+                item { Text("No expenses yet. Tap Add expense to log your first purchase.", Modifier.padding(top = 14.dp)) }
             }
+            for ((date, entries) in days) {
+                item(key = date) {
+                    Text(
+                        formatDate(date),
+                        modifier = Modifier.padding(start = 4.dp, top = 9.dp).semantics { heading() },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+                items(entries, key = { it.id }) { expense ->
+                    val selected = expense.id in selection
+                    ExpenseRow(
+                        expense, sources[expense.paymentSourceId], categories[expense.category],
+                        isSelected = selected.takeIf { selection.isNotEmpty() },
+                        modifier = Modifier.semantics {
+                            onLongClick("Select expense") {
+                                if (busy) false else {
+                                    select(selection + expense.id)
+                                    true
+                                }
+                            }
+                        },
+                    ) {
+                        if (!busy) {
+                            if (selection.isEmpty()) edit(expense)
+                            else select(if (selected) selection - expense.id else selection + expense.id)
+                        }
+                    }
+                }
+            }
+        }
+        if (selection.isNotEmpty()) {
+            Surface(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${selection.size} selected", Modifier.weight(1f))
+                    TextButton(onClick = { select(emptySet()) }, enabled = !busy) { Text("Clear") }
+                    TextButton(onClick = { pendingDelete = selection }, enabled = !busy) {
+                        Text("Delete selected", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+    if (pendingDelete.isNotEmpty()) {
+        ExpenseDeleteConfirmation(pendingDelete.size, busy, { pendingDelete = emptySet() }) {
+            val confirmed = pendingDelete
+            pendingDelete = emptySet()
+            delete(confirmed)
         }
     }
 }
@@ -523,6 +592,7 @@ private fun ExpenseList(
 @Composable
 internal fun ExpenseRow(
     expense: Expense, source: PaymentSource?, customCategory: CustomCategory?, contextLabel: String? = null,
+    modifier: Modifier = Modifier, isSelected: Boolean? = null,
     edit: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -536,8 +606,11 @@ internal fun ExpenseRow(
     ).joinToString(" · ")
     Card(
         onClick = edit,
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLowest),
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        modifier = if (isSelected == null) modifier else modifier.semantics { selected = isSelected },
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected == true) colors.secondaryContainer else colors.surfaceContainerLowest,
+        ),
+        border = BorderStroke(1.dp, if (isSelected == true) colors.primary else colors.outlineVariant),
         shape = MaterialTheme.shapes.large,
     ) {
         Row(
@@ -545,7 +618,9 @@ internal fun ExpenseRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            CategoryBadge(expense.category, size = 38.dp, custom = customCategory)
+            if (isSelected == true) {
+                Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Check, null) }
+            } else CategoryBadge(expense.category, size = 38.dp, custom = customCategory)
             Column(Modifier.weight(0.65f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(expense.title.ifBlank { category }, style = typography.titleSmall)
                 if (detail.isNotEmpty()) {

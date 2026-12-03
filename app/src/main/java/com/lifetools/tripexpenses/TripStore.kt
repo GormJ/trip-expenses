@@ -341,10 +341,11 @@ class TripStore(context: Context) {
         if (next != null) receipts.discardDraft(next)
     }
 
-    suspend fun deleteExpense(id: String) = withContext(Dispatchers.IO + NonCancellable) {
-        val previous = dao.receiptId(id)
-        dao.deleteExpense(id)
-        if (previous != null) receipts.removeSaved(previous)
+    suspend fun deleteExpenses(ids: Set<String>) = withContext(Dispatchers.IO + NonCancellable) {
+        val deletedReceipts = database.withTransaction {
+            ids.mapNotNull { id -> dao.receiptId(id).also { dao.deleteExpense(id) } }
+        }
+        deletedReceipts.forEach(receipts::removeSaved)
     }
     suspend fun saveSource(source: PaymentSource) = dao.saveSource(source)
 
