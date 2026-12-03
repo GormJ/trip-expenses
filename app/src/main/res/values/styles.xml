@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Trip Expenses</string>
+    <style name="Theme.TripExpenses" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#F6F2E9</item>
+    </style>
+</resources>

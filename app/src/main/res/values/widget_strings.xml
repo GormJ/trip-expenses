@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_snapshot">Trip snapshot</string>
+    <string name="widget_snapshot_description">Spending and budget at a glance</string>
+    <string name="widget_snapshot_sample_name">Lisbon getaway</string>
+    <string name="widget_snapshot_sample_amount">428.50 USD</string>
+    <string name="widget_snapshot_sample_detail">Budget 800.00 USD · 371.50 USD left</string>
+    <string name="widget_quick">Quick add</string>
+    <string name="widget_quick_description">Open a new expense in one tap</string>
+    <string name="widget_quick_sample_symbol">+</string>
+    <string name="widget_quick_sample_label">Expense</string>
+    <string name="widget_chart">Cumulative spending</string>
+    <string name="widget_chart_description">Running total and budget line</string>
+    <string name="widget_chart_sample_name">Lisbon getaway</string>
+    <string name="widget_chart_sample_amount">428.50 USD</string>
+    <string name="widget_chart_sample_detail">┄ Budget 800.00 USD</string>
+    <string name="widget_today">Today &amp; recent</string>
+    <string name="widget_today_description">Today’s spending and your latest entries</string>
+    <string name="widget_today_sample_name">Lisbon getaway</string>
+    <string name="widget_today_sample_amount">38.20 USD</string>
+    <string name="widget_today_sample_detail">3 expenses today · Recent expenses</string>
+    <string name="widget_category">Category watch</string>
+    <string name="widget_category_description">A category’s spending and budget balance</string>
+    <string name="widget_category_sample_name">Transport</string>
+    <string name="widget_category_sample_amount">74.80 USD</string>
+    <string name="widget_category_sample_detail">Budget 100.00 USD · 25.20 USD left</string>
+</resources>
