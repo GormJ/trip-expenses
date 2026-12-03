@@ -24,9 +24,15 @@ If the local emulator files are missing, start an Android virtual device in Andr
 
 ## Install on your phone
 
-1. Transfer `TripExpenses.apk` to your phone and open it from Files.
+1. Sign in to GitHub on your phone with an account that has access to this private repository. [Download the latest signed APK](https://github.com/GormJ/trip-expenses/releases/latest/download/TripExpenses.apk) and open it from Downloads.
 2. If Android asks to allow installs from Files, enable **Allow from this source** for the installation. You can turn it off afterward.
 3. Open **Trip Expenses**, create a trip, and tap **Add expense**.
+
+For an update, install the new APK over the existing app to keep your trip data. See the [changelog](CHANGELOG.md) and [all releases](https://github.com/GormJ/trip-expenses/releases).
+
+### Verify the APK signature
+
+Download the [public signing certificate](https://github.com/GormJ/trip-expenses/releases/latest/download/TripExpenses-signing-certificate.pem) for reference. Android verifies the signature when installing the APK. To check it yourself with Android SDK Build Tools, run `apksigner verify --print-certs TripExpenses.apk` and compare the signer certificate SHA-256 digest with `2babd29a96a7174125ce6daefcd18082d1ffc6b2e4a42af54740b1cf02d92cb2`. Keep the private signing key and password in a secure backup outside GitHub.
 
 Use the trip name in the top bar to switch trips. When adding an expense, the **Trip** field starts with the open trip and lets you save to another trip without changing the open trip. The currency follows the selected trip’s default until you pick a currency yourself. The trip menu contains **Export trip CSV**, **Share trip breakdown**, and **Manage payment sources**.
 
