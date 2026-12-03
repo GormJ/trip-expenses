@@ -4,6 +4,8 @@ Record user-visible changes under **Unreleased** as they land. When publishing a
 
 ## Unreleased
 
+## [1.16](https://github.com/GormJ/trip-expenses/releases/tag/v1.16)
+
 - Touch and hold an expense to select it. Tap additional expenses or hold and drag across rows to select a range, then confirm before deleting the selection.
 
 ## [1.15](https://github.com/GormJ/trip-expenses/releases/tag/v1.15)
