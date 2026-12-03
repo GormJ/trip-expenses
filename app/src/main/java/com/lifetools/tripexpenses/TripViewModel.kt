@@ -91,6 +91,14 @@ class TripViewModel(application: Application) : AndroidViewModel(application) {
     fun selectTrip(id: String, done: () -> Unit) =
         perform("Couldn’t switch trips.") { store.selectTrip(id); refreshWidgets(); done() }
 
+    fun deleteTrip(id: String, done: () -> Unit) =
+        perform("Couldn’t delete the trip.") {
+            store.deleteTrip(id)
+            refreshWidgets()
+            done()
+            messages.send("Trip deleted")
+        }
+
     fun saveCategory(category: CustomCategory, done: () -> Unit) =
         perform("Couldn’t save the category.") { store.saveCategory(category); refreshWidgets(); done() }
 

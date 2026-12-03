@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,6 +56,7 @@ internal fun TripSettings(
     busy: Boolean,
     snackbar: SnackbarHostState,
     close: () -> Unit,
+    delete: () -> Unit,
     save: (Trip, BudgetPlan) -> Unit,
 ) {
     val initial = remember(trip, allocations) { trip.budgetPlan(allocations) }
@@ -70,6 +73,7 @@ internal fun TripSettings(
         mutableStateOf(if (initialCategory != null && initialCategory !in existing) existing + (initialCategory to "") else existing)
     }
     var picker by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmDelete by rememberSaveable(trip.id) { mutableStateOf(false) }
     // Trips with an existing budget keep its currency when the expense default changes.
     val budgetCurrency = trip.budgetCurrency ?: currency
     val parsed = draft.filterValues { it.isNotBlank() }.mapValues { (_, text) -> Money.parse(text.trim(), budgetCurrency) }
@@ -188,7 +192,29 @@ internal fun TripSettings(
                     Text("Add category budget")
                 }
             }
+            if (!budgetOnly) {
+                TextButton(onClick = { confirmDelete = true }, enabled = !busy) {
+                    Text("Delete trip", color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this trip?") },
+            text = { Text("“${trip.name}” and all its expenses, receipt photos, and budgets will be permanently deleted.") },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        confirmDelete = false
+                        delete()
+                    },
+                ) { Text("Delete trip", color = MaterialTheme.colorScheme.error) }
+            },
+        )
     }
     when (picker) {
         "currency" -> CurrencyPicker(currency, { picker = null }) { currency = it; picker = null }

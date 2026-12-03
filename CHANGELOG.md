@@ -4,6 +4,10 @@ Record user-visible changes under **Unreleased** as they land. When publishing a
 
 ## Unreleased
 
+## [1.15](https://github.com/GormJ/trip-expenses/releases/tag/v1.15)
+
+- Delete a trip from Edit trip. Confirmation explains that its expenses, receipt photos, and budgets are also deleted.
+
 ## [1.14](https://github.com/GormJ/trip-expenses/releases/tag/v1.14)
 
 - Shorter, slower horizontal swipes now switch between Expenses and Dashboard. Both bottom tabs remain tappable.

@@ -165,6 +165,12 @@ interface TripDao {
     @Upsert
     suspend fun saveTrip(trip: Trip)
 
+    @Query("DELETE FROM trips WHERE id = :id")
+    suspend fun deleteTrip(id: String)
+
+    @Query("DELETE FROM expenses WHERE tripId = :tripId")
+    suspend fun deleteTripExpenses(tripId: String)
+
     @Query("SELECT * FROM category_budgets ORDER BY tripId, categoryKey")
     suspend fun categoryBudgets(): List<CategoryBudget>
 
@@ -179,6 +185,9 @@ interface TripDao {
 
     @Upsert
     suspend fun savePreference(preference: TripPreference)
+
+    @Query("DELETE FROM preferences WHERE id = 0")
+    suspend fun clearTripPreference()
 
     @Upsert
     suspend fun saveExpense(expense: Expense)
@@ -289,6 +298,21 @@ class TripStore(context: Context) {
     }
 
     suspend fun selectTrip(id: String) = dao.savePreference(TripPreference(activeTripId = id))
+
+    suspend fun deleteTrip(id: String) = withContext(Dispatchers.IO + NonCancellable) {
+        val deletedReceipts = database.withTransaction {
+            val receiptIds = dao.tripExpenses(id).mapNotNull { it.receiptId }
+            // Expenses must be removed before their parent. Category budgets cascade.
+            dao.deleteTripExpenses(id)
+            dao.deleteTrip(id)
+            if (dao.preference()?.activeTripId == id) {
+                val next = dao.trips().firstOrNull()
+                if (next == null) dao.clearTripPreference() else selectTrip(next.id)
+            }
+            receiptIds
+        }
+        deletedReceipts.forEach(receipts::removeSaved)
+    }
     suspend fun saveCategory(category: CustomCategory) = dao.saveCategory(category)
     internal suspend fun saveTripSettings(trip: Trip, plan: BudgetPlan) = database.withTransaction {
         require(plan.isValid)

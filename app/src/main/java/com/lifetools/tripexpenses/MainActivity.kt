@@ -224,6 +224,14 @@ internal fun TripExpensesApp(model: TripViewModel, mode: AppearanceMode, useWall
         TripSettings(
             settingsTrip, ready.customCategories, ready.categoryBudgets, budgetSettingsOnly, settingsCategory,
             busy, snackbar, ::closeTripSettings,
+            delete = {
+                model.deleteTrip(settingsTrip.id) {
+                    dashboardState.removeState(settingsTrip.id)
+                    if (widgetTripId == settingsTrip.id) clearWidgetScope()
+                    pager.requestScrollToPage(EXPENSES_PAGE)
+                    closeTripSettings()
+                }
+            },
         ) { edited, plan -> model.saveTripSettings(edited, plan, ::closeTripSettings) }
         return
     }
