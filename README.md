@@ -32,7 +32,7 @@ If the local emulator files are missing, start an Android virtual device in Andr
 
 ## Install on your phone
 
-1. Sign in to GitHub on your phone with an account that has access to this private repository. [Download the latest signed APK](https://github.com/GormJ/trip-expenses/releases/latest/download/TripExpenses.apk) and open it from Downloads.
+1. On your phone, [download the latest signed APK](https://github.com/GormJ/trip-expenses/releases/latest/download/TripExpenses.apk) and open it from Downloads. A GitHub account is optional.
 2. If Android asks to allow installs from Files, enable **Allow from this source** for the installation. You can turn it off afterward.
 3. Open **Trip Expenses**, create a trip, and tap **Add expense**.
 
