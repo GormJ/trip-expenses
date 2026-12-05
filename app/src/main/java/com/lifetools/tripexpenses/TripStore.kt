@@ -112,6 +112,9 @@ data class Expense(
 @Entity(tableName = "preferences")
 data class TripPreference(@PrimaryKey val id: Int = 0, val activeTripId: String)
 
+@Entity(tableName = "catalog_order", primaryKeys = ["catalog", "itemId"])
+data class CatalogPosition(val catalog: String, val itemId: String, val position: Int)
+
 data class TripData(
     val trips: List<Trip> = emptyList(),
     val expenses: List<Expense> = emptyList(),
@@ -119,6 +122,7 @@ data class TripData(
     val activeTripId: String? = null,
     val customCategories: List<CustomCategory> = emptyList(),
     val categoryBudgets: List<CategoryBudget> = emptyList(),
+    val categoryOrder: List<String> = emptyList(),
 ) {
     val activeTrip get() = trips.firstOrNull { it.id == activeTripId } ?: trips.firstOrNull()
     val sourcesById get() = sources.associateBy { it.id }
@@ -132,6 +136,15 @@ internal fun List<PaymentSource>.owners(): Map<String, String> =
 
 @Dao
 interface TripDao {
+    @Query("SELECT itemId FROM catalog_order WHERE catalog = :catalog ORDER BY position")
+    suspend fun catalogOrder(catalog: String): List<String>
+
+    @Query("DELETE FROM catalog_order WHERE catalog = :catalog")
+    suspend fun clearCatalogOrder(catalog: String)
+
+    @Insert
+    suspend fun insertCatalogOrder(positions: List<CatalogPosition>)
+
     @Query("SELECT * FROM trips ORDER BY createdAt DESC, id")
     suspend fun trips(): List<Trip>
 
@@ -200,8 +213,8 @@ interface TripDao {
 }
 
 @Database(
-    entities = [Trip::class, Expense::class, PaymentSource::class, TripPreference::class, CustomCategory::class, CategoryBudget::class],
-    version = 5,
+    entities = [Trip::class, Expense::class, PaymentSource::class, TripPreference::class, CustomCategory::class, CategoryBudget::class, CatalogPosition::class],
+    version = 6,
     exportSchema = true,
 )
 abstract class TripDatabase : RoomDatabase() {
@@ -266,24 +279,48 @@ private val migration4To5 = object : Migration(4, 5) {
     }
 }
 
+private val migration5To6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE catalog_order (catalog TEXT NOT NULL, itemId TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(catalog, itemId))",
+        )
+    }
+}
+
 class TripStore(context: Context) {
     private val database = Room.databaseBuilder(
         context.applicationContext, TripDatabase::class.java, "trip-expenses.db",
-    ).addMigrations(migration1To2, migration2To3, migration3To4, migration4To5).build()
+    ).addMigrations(migration1To2, migration2To3, migration3To4, migration4To5, migration5To6).build()
     private val dao = database.dao()
     private val receipts = ReceiptFiles(context.applicationContext)
 
     // Room signals actual table writes. Read one transaction so a new trip and its active-trip
     // preference reach the UI together, even when inserts or exports overlap a screen update.
     fun observe(): Flow<TripData> = database.invalidationTracker
-        .createFlow("trips", "expenses", "payment_sources", "preferences", "custom_categories", "category_budgets")
+        .createFlow("trips", "expenses", "payment_sources", "preferences", "custom_categories", "category_budgets", "catalog_order")
         .map { snapshot() }.distinctUntilChanged()
 
     internal suspend fun snapshot(): TripData = database.withTransaction {
         TripData(
-            dao.trips(), dao.expenses(), dao.sources(), dao.preference()?.activeTripId,
-            dao.categories(), dao.categoryBudgets(),
+            dao.trips(), dao.expenses(), dao.sources().inCatalogOrder(dao.catalogOrder("sources"), PaymentSource::id),
+            dao.preference()?.activeTripId,
+            dao.categories(), dao.categoryBudgets(), dao.catalogOrder("categories"),
         )
+    }
+
+    internal suspend fun moveCatalogItem(catalog: String, id: String, step: Int) = database.withTransaction {
+        val existing = when (catalog) {
+            "sources" -> dao.sources().map { it.id }
+            "categories" -> Category.entries.map { it.key } + dao.categories().map { it.id }
+            else -> error("Unknown catalog")
+        }
+        val order = existing.inCatalogOrder(dao.catalogOrder(catalog)) { it }.toMutableList()
+        val from = order.indexOf(id)
+        val to = from + step
+        if (from < 0 || to !in order.indices) return@withTransaction
+        order.add(to, order.removeAt(from))
+        dao.clearCatalogOrder(catalog)
+        dao.insertCatalogOrder(order.mapIndexed { index, key -> CatalogPosition(catalog, key, index) })
     }
 
     suspend fun initialize() {

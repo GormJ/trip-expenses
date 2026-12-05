@@ -68,7 +68,7 @@ class WidgetConfiguration : ComponentActivity() {
                 }
                 val snapshot = data
                 val trip = snapshot?.trips?.firstOrNull { it.id == selectedTrip }
-                val categoryNames = categoryChoices(snapshot?.customCategories.orEmpty())
+                val categoryNames = categoryChoices(snapshot?.customCategories.orEmpty(), snapshot?.categoryOrder.orEmpty())
                 Scaffold(topBar = {
                     TopAppBar(
                         title = { Text(kind.label) },

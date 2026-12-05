@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -61,16 +61,19 @@ internal enum class CategoryIcon(val label: String, val drawable: Int, val color
     }
 }
 
-internal fun categoryChoices(customCategories: List<CustomCategory>): List<Choice> =
-    Category.entries.map { Choice(it.key, it.label, optionIcon = CategoryIcon.forCategory(it.key, null).drawable) } +
-        customCategories.map { Choice(it.id, it.name, optionIcon = CategoryIcon.fromKey(it.iconKey).drawable) }
+internal fun categoryChoices(customCategories: List<CustomCategory>, order: List<String> = emptyList()): List<Choice> =
+    (Category.entries.map { Choice(it.key, it.label, optionIcon = CategoryIcon.forCategory(it.key, null).drawable) } +
+        customCategories.map { Choice(it.id, it.name, optionIcon = CategoryIcon.fromKey(it.iconKey).drawable) })
+        .inCatalogOrder(order, Choice::value)
 
 @Composable
 internal fun ManageCategories(
     categories: List<CustomCategory>,
+    order: List<String>,
     busy: Boolean,
     close: () -> Unit,
     save: (CustomCategory, () -> Unit) -> Unit,
+    move: (String, Int) -> Unit,
 ) {
     var editorKey by rememberSaveable { mutableStateOf<String?>(null) }
     if (editorKey != null) {
@@ -78,22 +81,30 @@ internal fun ManageCategories(
             save(it) { editorKey = null }
         }
     } else {
+        val choices = categoryChoices(categories, order)
+        val custom = categories.associateBy { it.id }
         AlertDialog(
             onDismissRequest = close,
             title = { DialogHeading("Manage categories", R.drawable.ic_receipt) },
             text = {
-                if (categories.isEmpty()) Text("Add a category to use it on any trip.")
-                else LazyColumn(Modifier.heightIn(max = 340.dp)) {
-                    items(categories, key = { it.id }) { category ->
-                        Row(
-                            Modifier.fillMaxWidth().clickable(enabled = !busy) { editorKey = category.id }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CategoryBadge(category.id, size = 32.dp, custom = category)
-                            Text(category.name, modifier = Modifier.weight(1f))
-                            Text("Edit", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                LazyColumn(Modifier.heightIn(max = 340.dp)) {
+                    itemsIndexed(choices, key = { _, choice -> choice.value }) { index, choice ->
+                        val category = custom[choice.value]
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            val edit = if (category == null) Modifier
+                                else Modifier.clickable(enabled = !busy) { editorKey = category.id }
+                            Row(
+                                Modifier.weight(1f).then(edit).padding(vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CategoryBadge(choice.value, size = 28.dp, custom = category)
+                                Column {
+                                    Text(choice.label)
+                                    if (category != null) Text("Edit", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            CatalogMoveButtons(choice.label, index, choices.size, busy) { move(choice.value, it) }
                         }
                     }
                 }

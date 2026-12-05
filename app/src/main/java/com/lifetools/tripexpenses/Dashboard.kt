@@ -135,7 +135,7 @@ internal fun DashboardScreen(
     val budgets = remember(view, trips, summaryExpenses, data.categoryBudgets) {
         if (view == DashboardView.BUDGET) budgetProgress(trips, summaryExpenses, data.categoryBudgets) else emptyList()
     }
-    val budgetCategories = remember(data.customCategories) { categoryChoices(data.customCategories) }
+    val budgetCategories = remember(data.customCategories, data.categoryOrder) { categoryChoices(data.customCategories, data.categoryOrder) }
     val budgetCategoryRows = remember(view, showCategoryBudgets, trips, summaryExpenses, data.categoryBudgets, budgetCategoryFilter) {
         if (view != DashboardView.BUDGET || !showCategoryBudgets) emptyMap()
         else {
@@ -942,7 +942,7 @@ private fun FilterEditor(
         "start" -> DateDialog(draft.start, { choice = null }) { draft = draft.copy(start = it); choice = null }
         "end" -> DateDialog(draft.end, { choice = null }) { draft = draft.copy(end = it); choice = null }
         "category" -> ChoiceDialog(
-            "Category", listOf(Choice("", "All categories")) + categoryChoices(data.customCategories),
+            "Category", listOf(Choice("", "All categories")) + categoryChoices(data.customCategories, data.categoryOrder),
             draft.category.orEmpty(), { choice = null },
         ) { draft = draft.copy(category = it.ifEmpty { null }); choice = null }
         "currency" -> ChoiceDialog(

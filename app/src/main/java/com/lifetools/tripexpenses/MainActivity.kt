@@ -232,7 +232,7 @@ internal fun TripExpensesApp(model: TripViewModel, mode: AppearanceMode, useWall
     val settingsTrip = ready?.trips?.firstOrNull { it.id == settingsTripId }
     if (ready != null && settingsTrip != null) {
         TripSettings(
-            settingsTrip, ready.customCategories, ready.categoryBudgets, budgetSettingsOnly, settingsCategory,
+            settingsTrip, ready.customCategories, ready.categoryOrder, ready.categoryBudgets, budgetSettingsOnly, settingsCategory,
             busy, snackbar, ::closeTripSettings,
             delete = {
                 model.deleteTrip(settingsTrip.id) {
@@ -253,6 +253,7 @@ internal fun TripExpensesApp(model: TripViewModel, mode: AppearanceMode, useWall
             expense = ready.expenses.firstOrNull { it.id == editorExpenseId },
             sources = ready.sources,
             customCategories = ready.customCategories,
+            categoryOrder = ready.categoryOrder,
             busy = busy,
             snackbar = snackbar,
             onBack = ::closeEditor,
@@ -414,8 +415,12 @@ internal fun TripExpensesApp(model: TripViewModel, mode: AppearanceMode, useWall
             "create" -> TripEditor(busy, onCancel = { dialog = null }) {
                 model.createTrip(it) { clearWidgetScope(); pager.requestScrollToPage(EXPENSES_PAGE); dialog = null }
             }
-            "sources" -> ManageSources(ready.sources, busy, { dialog = null }, model::saveSource)
-            "categories" -> ManageCategories(ready.customCategories, busy, { dialog = null }, model::saveCategory)
+            "sources" -> ManageSources(ready.sources, busy, { dialog = null }, model::saveSource) { id, step ->
+                model.moveCatalogItem("sources", id, step)
+            }
+            "categories" -> ManageCategories(ready.customCategories, ready.categoryOrder, busy, { dialog = null }, model::saveCategory) { id, step ->
+                model.moveCatalogItem("categories", id, step)
+            }
         }
     }
 }
