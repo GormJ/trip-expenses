@@ -50,6 +50,7 @@ private val budgetDraftSaver = listSaver<Map<String, String>, String>(
 internal fun TripSettings(
     trip: Trip,
     catalog: List<CustomCategory>,
+    categoryOrder: List<String>,
     allocations: List<CategoryBudget>,
     budgetOnly: Boolean,
     initialCategory: String?,
@@ -82,7 +83,7 @@ internal fun TripSettings(
     val plan = BudgetPlan(total, fromCategories, amounts)
     val invalidTotal = !fromCategories && fixed.isNotBlank() && total == null
     val valid = name.isNotBlank() && !invalidTotal && parsed.values.none { it == null } && plan.isValid
-    val options = remember(catalog) { categoryChoices(catalog) }
+    val options = remember(catalog, categoryOrder) { categoryChoices(catalog, categoryOrder) }
     val labels = remember(options) { options.associate { it.value to it.label } }
 
     BackHandler(enabled = busy) {}

@@ -102,6 +102,9 @@ class TripViewModel(application: Application) : AndroidViewModel(application) {
     fun saveCategory(category: CustomCategory, done: () -> Unit) =
         perform("Couldn’t save the category.") { store.saveCategory(category); refreshWidgets(); done() }
 
+    internal fun moveCatalogItem(catalog: String, id: String, step: Int) =
+        perform("Couldn’t change the order.") { store.moveCatalogItem(catalog, id, step) }
+
     internal fun saveTripSettings(trip: Trip, plan: BudgetPlan, done: () -> Unit) =
         perform("Couldn’t save the trip settings.") { store.saveTripSettings(trip, plan); refreshWidgets(); done() }
 

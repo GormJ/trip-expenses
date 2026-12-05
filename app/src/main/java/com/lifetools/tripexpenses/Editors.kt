@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -295,6 +296,7 @@ internal fun ManageSources(
     busy: Boolean,
     onClose: () -> Unit,
     onSave: (PaymentSource, () -> Unit) -> Unit,
+    move: (String, Int) -> Unit,
 ) {
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = sources.firstOrNull { it.id == selectedId }
@@ -303,19 +305,17 @@ internal fun ManageSources(
         title = { DialogHeading("Payment sources", R.drawable.ic_wallet) },
         text = {
             LazyColumn(Modifier.heightIn(max = 350.dp)) {
-                items(sources, key = { it.id }) { source ->
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clickable(enabled = !busy) { selectedId = source.id }
-                            .padding(vertical = 10.dp).heightIn(min = 36.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
+                itemsIndexed(sources, key = { _, source -> source.id }) { index, source ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(
+                            Modifier.weight(1f).clickable(enabled = !busy) { selectedId = source.id }
+                                .padding(vertical = 8.dp),
+                        ) {
                             Text(source.name)
                             source.detail()?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+                            Text("Edit", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                         }
-                        Text("Edit", color = MaterialTheme.colorScheme.primary)
+                        CatalogMoveButtons(source.name, index, sources.size, busy) { move(source.id, it) }
                     }
                 }
             }
@@ -401,6 +401,7 @@ internal fun ExpenseEditor(
     expense: Expense?,
     sources: List<PaymentSource>,
     customCategories: List<CustomCategory>,
+    categoryOrder: List<String>,
     busy: Boolean,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
@@ -605,7 +606,7 @@ internal fun ExpenseEditor(
         }
         "date" -> DateDialog(date, { dialog = null }) { date = it; dialog = null }
         "category" -> ChoiceDialog(
-            "Choose category", listOf(Choice("new-category", "Add category")) + categoryChoices(customCategories),
+            "Choose category", listOf(Choice("new-category", "Add category")) + categoryChoices(customCategories, categoryOrder),
             category, { dialog = null },
         ) {
             if (it == "new-category") dialog = "new-category"
